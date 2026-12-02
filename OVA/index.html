@@ -40,9 +40,7 @@
 
 <div class="contenido">
 
-/* =====================================================================
-HTML -- EVENTOS
-===================================================================== */
+<!-- Eventos especiales -->
 <div class="evento-confeti" id="eventoConfeti"></div>
 <div class="evento-overlay" id="eventoOverlay">
   <div class="evento-box">
@@ -56,11 +54,7 @@ HTML -- EVENTOS
 </div>
   </div>
 </div>
-tipoEfecto: "formas",   // "formas" (cuadraditos/círculos de colores) o "emoji"
-coloresConfeti: ["#B8935A", "#C97B84", "#F7E9E6", "#3B2A2E"], // solo se usa si tipoEfecto es "formas"
-/* =====================================================================
-FIN
-===================================================================== */
+
 
   <header>
     <div class="logo-contenedor">
@@ -73,7 +67,7 @@ FIN
   </header>
 
   <div class="barra-filtros">
-    <input type="text" id="buscador" class="buscador" placeholder="Buscar por marca o línea...">
+    <input type="text" id="buscador" class="buscador" placeholder="Marca, perfume, aroma, ocasión..." aria-label="Buscar perfumes">
     <select id="select-categoria" class="select-categoria">
       <option value="todos">Todos</option>
       <option value="nuevos">Nuevos ingresos</option>
@@ -139,6 +133,8 @@ FIN
   </div>
 </div>
 
+<link rel="stylesheet" href="extras.css">
+<script src="extras.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

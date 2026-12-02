@@ -50,9 +50,9 @@ registrarVisita();
     mensaje: "Gracias por acompañarnos. Este es un mensaje de ejemplo.",
     fechaLimite: "2026-09-11",
     confeti: true,
-    emojisConfeti: ["🎉", "🌸", "✨"]
+    emojisConfeti: ["🎉", "🌸", "✨"],
 tipoEfecto: "formas",   // "formas" (cuadraditos/círculos de colores) o "emoji"
-coloresConfeti: ["#B8935A", "#C97B84", "#F7E9E6", "#3B2A2E"], // solo se usa si tipoEfecto es "formas"
+coloresConfeti: ["#B8935A", "#C97B84", "#F7E9E6", "#3B2A2E"],
 textoBotonContinuar: "Continuar",
 retrasoBotones: 3,          // ████ segundos que tarda en aparecer el botón
 promoActivo: false,          // ████ true si este evento tiene ofertas/promos
@@ -137,9 +137,11 @@ textoBotonPromo: "Ver promociones",
     btnPromo.onclick = (e) => {
       e.preventDefault();
       cerrarEvento();
-      activeFilter = EVENTO_ESPECIAL.promoCategoria; //█████ Con promoCategoria le decís qué categoría de tu planilla mostrar al tocar ese botón (tiene que escribirse igual que en la columna Categoria). Si promoActivo queda en false, ese botón directamente no aparece.
-      renderGrid();
-      renderChips(allCategories);
+      const activeFilter = EVENTO_ESPECIAL.promoCategoria; //█████ Con promoCategoria le decís qué categoría de tu planilla mostrar al tocar ese botón (tiene que escribirse igual que en la columna Categoria). Si promoActivo queda en false, ese botón directamente no aparece.
+      const select = document.getElementById("select-categoria");
+      if (![...select.options].some(o => o.value === activeFilter)) select.add(new Option(activeFilter, activeFilter));
+      select.value = activeFilter;
+      renderizarProductos();
     };
   } else {
     btnPromo.style.display = 'none';
@@ -272,7 +274,7 @@ function procesarRespuestaSheets(data){
       const val = i => (c[i] && c[i].v !== null && c[i].v !== undefined) ? c[i].v : "";
       const imagenes = [val(4), val(5), val(6)].map(normalizar).filter(x => x !== "");
       return {
-        id: idx,
+        id: normalizar(val(11)) || "fila-" + idx,
         marca: normalizar(val(0)),
         linea: normalizar(val(1)),
         categoria: normalizar(val(2)),
@@ -281,7 +283,12 @@ function procesarRespuestaSheets(data){
         descripcion: normalizar(val(7)),
         precioContado: val(8),
         precioTarjeta: val(9),
-        cuotas: normalizar(val(10))
+        cuotas: normalizar(val(10)),
+        stock: OVA.stock(val(12)),
+        atributos: OVA.attributes(val(14)),
+        presentacion: normalizar(val(15)),
+        publico: normalizar(val(16)),
+        concentracion: normalizar(val(17))
       };
     }).filter(p => p.marca !== "");
     renderizarProductos();
@@ -302,12 +309,11 @@ function renderizarProductos(){
       categoriaSeleccionada === "nuevos" ? p.nuevo :
       p.categoria === categoriaSeleccionada;
     const coincideBusqueda =
-      busqueda === "" ||
-      p.marca.toLowerCase().includes(busqueda) ||
-      p.linea.toLowerCase().includes(busqueda);
-    return coincideCategoria && coincideBusqueda;
+      OVA.matches(p, busqueda);
+    return coincideCategoria && coincideBusqueda && OVA.eligible(p);
   });
 
+  lista = OVA.order(lista);
   if (lista.length === 0){
     grilla.innerHTML = '<div class="mensaje-vacio">No encontramos perfumes para esta búsqueda.</div>';
     return;
@@ -320,14 +326,15 @@ function renderizarProductos(){
     tarjeta.innerHTML = `
       <div class="tarjeta-imagen">
         ${p.nuevo ? '<div class="etiqueta-nuevo">Nuevo ingreso</div>' : ''}
-        <img src="${p.imagenes[0] || ''}" alt="${p.marca} ${p.linea}" loading="lazy">
+        <img src="${OVA.escape(OVA.image(p.imagenes[0]))}" alt="${OVA.escape(p.marca)} ${OVA.escape(p.linea)}" loading="lazy">
       </div>
       <div class="tarjeta-info">
-        <div class="tarjeta-marca">${p.marca}</div>
-        <div class="tarjeta-linea">${p.linea}</div>
-        <div class="tarjeta-categoria">${p.categoria}</div>
+        <div class="tarjeta-marca">${OVA.escape(p.marca)}</div>
+        <div class="tarjeta-linea">${OVA.escape(p.linea)}</div>
+        <div class="tarjeta-categoria">${OVA.escape(p.categoria)}</div>
       </div>
     `;
+    OVA.decorate(tarjeta, p);
     tarjeta.addEventListener("click", () => abrirModal(p));
     grilla.appendChild(tarjeta);
   });
@@ -344,7 +351,8 @@ function abrirModal(p){
   document.getElementById("modal-precio-tarjeta").textContent = formatearPrecio(p.precioTarjeta);
   document.getElementById("modal-cuotas").textContent = p.cuotas ? p.cuotas : "";
 
-  galeriaActual = p.imagenes.length ? p.imagenes : [""];
+  OVA.modal(p);
+  galeriaActual = p.imagenes.length ? p.imagenes.map(OVA.image) : [""];
   mostrarImagenGaleria(0);
 
   const miniaturas = document.getElementById("miniaturas-galeria");
@@ -398,4 +406,5 @@ document.getElementById("buscador").addEventListener("input", renderizarProducto
 document.getElementById("anio-actual").textContent = new Date().getFullYear();
 
 armarFooter();
+OVA.init();
 cargarProductos();
