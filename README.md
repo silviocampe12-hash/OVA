@@ -7,7 +7,7 @@ El sitio existente sigue en OVA/index.html. Conserva su diseño, galería, categ
 ## Instalar panel privado (una vez)
 
 1. Abrir Stock Online (la misma planilla vinculada al catálogo) con la cuenta del dueño. Hacer una copia de respaldo.
-2. En Extensiones > Apps Script, crear o abrir un proyecto. Copiar el contenido de apps-script/Code.gs a un archivo de script Code.gs y crear un archivo HTML llamado Admin con el contenido de apps-script/Admin.html.
+2. En Extensiones > Apps Script, copiar TODO el archivo apps-script/Code.gs a Código.gs. Desde esta versión el HTML está incluido en ese mismo archivo. No hace falta crear Admin.html en Apps Script; se conserva en GitHub como fuente de referencia. Guardar los cambios.
 3. Guardar. Ejecutar la función setup manualmente y autorizar los permisos. Si indica columnas inesperadas, no borrar nada: revisar la planilla. Las columnas A:I permanecen; se preparan J:R. No se asignan cantidades ni valoraciones a los productos antiguos.
 4. Implementar > Nueva implementación > Aplicación web. Ejecutar como "Yo"; quién tiene acceso: "Solo yo". No usar "Cualquier persona". El servidor también compara el usuario activo con el usuario efectivo y rechaza accesos no identificados.
 5. Abrir la URL /exec con esa cuenta y guardarla como favorito. No publicar el enlace como entrada pública de administración. Para una actualización futura, editar la implementación y seleccionar una nueva versión.
@@ -26,3 +26,6 @@ El sitio público sigue leyendo la hoja por Google Visualization (permiso lector
 
 ## Netlify
 El archivo netlify.toml define la carpeta OVA como raíz publicada y no requiere compilación. Para probar, seleccionar la rama ova-panel-y-catalogo; activar deploy previews si se desea. El logo.svg es un monograma provisional porque logo.jpeg no estaba versionado. Reemplazarlo por el logo real cuando esté disponible.
+
+### Solución al error «No se encontró el archivo HTML llamado Admin»
+El Code.gs actualizado contiene la interfaz completa y doGet utiliza createHtmlOutput, no createHtmlOutputFromFile. Copiar el archivo completo, guardar y probar en Implementaciones de prueba (/dev). Después actualizar la implementación existente con Nueva versión (/exec). Mantener acceso Solo yo.
