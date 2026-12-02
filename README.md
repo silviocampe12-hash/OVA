@@ -23,3 +23,6 @@ El sitio público sigue leyendo la hoja por Google Visualization (permiso lector
 - En una copia de la planilla (cambiar SHEET_ID en Code.gs e ID_PLANILLA en script.js), probar creación, edición, stock inicial, entradas y salidas, rechazo de stock negativo, alertas, y actualización masiva con vista previa. La actualización masiva cambia exclusivamente el contado, no el precio de tarjeta; no hay transacción con ediciones manuales en Sheets, evitar editar a mano durante las operaciones.
 - Verificar que una cuenta ajena no acceda al panel.
 - El logo.jpeg referenciado por el HTML original no está en el repositorio: agregar el original a OVA si no lo aporta el despliegue.
+
+## Netlify
+El archivo netlify.toml define la carpeta OVA como raíz publicada y no requiere compilación. Para probar, seleccionar la rama ova-panel-y-catalogo; activar deploy previews si se desea. El logo.svg es un monograma provisional porque logo.jpeg no estaba versionado. Reemplazarlo por el logo real cuando esté disponible.
