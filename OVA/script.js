@@ -50,9 +50,9 @@ registrarVisita();
     mensaje: "Gracias por acompañarnos. Este es un mensaje de ejemplo.",
     fechaLimite: "2026-09-11",
     confeti: true,
-    emojisConfeti: ["🎉", "🌸", "✨"]
+    emojisConfeti: ["🎉", "🌸", "✨"],
 tipoEfecto: "formas",   // "formas" (cuadraditos/círculos de colores) o "emoji"
-coloresConfeti: ["#B8935A", "#C97B84", "#F7E9E6", "#3B2A2E"], // solo se usa si tipoEfecto es "formas"
+coloresConfeti: ["#B8935A", "#C97B84", "#F7E9E6", "#3B2A2E"],
 textoBotonContinuar: "Continuar",
 retrasoBotones: 3,          // ████ segundos que tarda en aparecer el botón
 promoActivo: false,          // ████ true si este evento tiene ofertas/promos
@@ -137,9 +137,11 @@ textoBotonPromo: "Ver promociones",
     btnPromo.onclick = (e) => {
       e.preventDefault();
       cerrarEvento();
-      activeFilter = EVENTO_ESPECIAL.promoCategoria; //█████ Con promoCategoria le decís qué categoría de tu planilla mostrar al tocar ese botón (tiene que escribirse igual que en la columna Categoria). Si promoActivo queda en false, ese botón directamente no aparece.
-      renderGrid();
-      renderChips(allCategories);
+      const activeFilter = EVENTO_ESPECIAL.promoCategoria; //█████ Con promoCategoria le decís qué categoría de tu planilla mostrar al tocar ese botón (tiene que escribirse igual que en la columna Categoria). Si promoActivo queda en false, ese botón directamente no aparece.
+      const select = document.getElementById("select-categoria");
+      if (![...select.options].some(o => o.value === activeFilter)) select.add(new Option(activeFilter, activeFilter));
+      select.value = activeFilter;
+      renderizarProductos();
     };
   } else {
     btnPromo.style.display = 'none';
@@ -248,31 +250,69 @@ function formatearPrecio(valor){
 
 // Carga los productos desde Google Sheets usando JSONP (evita
 // problemas de CORS cuando el catálogo está subido a Netlify)
-function cargarProductos(){
-  const url = `https://docs.google.com/spreadsheets/d/${ID_PLANILLA}/gviz/tq?tqx=out:json&gid=${GID_HOJA}`;
-  const script = document.createElement("script");
-  script.src = url;
-  script.onerror = function(){
-    document.getElementById("grilla-productos").innerHTML =
-      '<div class="mensaje-vacio">No pudimos conectar con la planilla. Revisá el ID_DE_TU_PLANILLA y que esté compartida como "Cualquier persona con el enlace: Lector".</div>';
-  };
-  document.body.appendChild(script);
+// Google Visualization: lectura pública sin credenciales ni escritura.
+let cargaActual = 0;
+let limpiarCarga = () => {};
+let catalogoListo = false;
+function mostrarErrorCatalogo(mensaje){
+  catalogoListo = false;
+  const grilla = document.getElementById("grilla-productos");
+  grilla.replaceChildren();
+  const box = document.createElement("div");
+  box.className = "mensaje-vacio";
+  const texto = document.createElement("p");
+  texto.textContent = mensaje;
+  const retry = document.createElement("button");
+  retry.className = "ova-button"; retry.type = "button";
+  retry.textContent = "Reintentar";
+  retry.addEventListener("click", cargarProductos);
+  box.append(texto, retry); grilla.append(box);
 }
-
-// Google devuelve la respuesta envuelta en esta función. Google
-// Sheets llama automáticamente a la función que se llama
-// "google.visualization.Query.setResponse", así que la definimos acá.
-window.google = { visualization: { Query: { setResponse: procesarRespuestaSheets } } };
+function cargarProductos(){
+  limpiarCarga();
+  catalogoListo = false;
+  document.getElementById("grilla-productos").innerHTML = '<div class="mensaje-carga">Cargando perfumes...</div>';
+  const intento = ++cargaActual;
+  const callback = "ovaSheetsRespuesta" + intento;
+  const script = document.createElement("script");
+  const url = new URL("https://docs.google.com/spreadsheets/d/" + ID_PLANILLA + "/gviz/tq");
+  url.searchParams.set("gid", GID_HOJA);
+  url.searchParams.set("headers", "1");
+  url.searchParams.set("range", "A:R");
+  url.searchParams.set("tqx", "out:json;responseHandler:" + callback);
+  let terminado = false;
+  const timer = setTimeout(() => fallar("La planilla tardó demasiado en responder. Revisá la conexión e intentá nuevamente."), 18000);
+  function limpiar(){
+    if(terminado) return;
+    terminado = true; clearTimeout(timer); script.remove();
+    // Una respuesta tardía no debe modificar el catálogo ni lanzar un error.
+    window[callback] = () => {};
+  }
+  limpiarCarga = limpiar;
+  function fallar(msg){ if(terminado || intento !== cargaActual) return; limpiar(); mostrarErrorCatalogo(msg); }
+  window[callback] = data => {
+    if(terminado || intento !== cargaActual) return;
+    limpiar();
+    if(!data || data.status === "error" || !Array.isArray(data.table?.rows)){
+      mostrarErrorCatalogo("Google Sheets no devolvió el catálogo. Verificá que Hoja 1 esté compartida como lector para cualquier persona con el enlace.");
+      return;
+    }
+    procesarRespuestaSheets(data);
+  };
+  script.onerror = () => fallar("No se pudo leer Google Sheets. Verificá que la planilla sea accesible como lector y que la conexión funcione.");
+  script.src = url.href;
+  document.head.appendChild(script);
+}
 
 function procesarRespuestaSheets(data){
   try{
     const filas = data.table.rows;
     PRODUCTOS = filas.map((fila, idx) => {
-      const c = fila.c;
+      const c = fila?.c || [];
       const val = i => (c[i] && c[i].v !== null && c[i].v !== undefined) ? c[i].v : "";
-      const imagenes = [val(4), val(5), val(6)].map(normalizar).filter(x => x !== "");
+      const imagenes = [val(4), val(5), val(6)].map(OVA.image).filter(Boolean);
       return {
-        id: idx,
+        id: normalizar(val(11)) || "fila-" + idx,
         marca: normalizar(val(0)),
         linea: normalizar(val(1)),
         categoria: normalizar(val(2)),
@@ -281,17 +321,28 @@ function procesarRespuestaSheets(data){
         descripcion: normalizar(val(7)),
         precioContado: val(8),
         precioTarjeta: val(9),
-        cuotas: normalizar(val(10))
+        cuotas: normalizar(val(10)),
+        stock: OVA.stock(val(12)),
+        atributos: OVA.attributes(val(14)),
+        presentacion: normalizar(val(15)),
+        publico: normalizar(val(16)),
+        concentracion: normalizar(val(17))
       };
-    }).filter(p => p.marca !== "");
+    }).filter(p => p.marca !== "" && p.linea !== "");
+    const select = document.getElementById("select-categoria");
+    for (const cat of new Set(PRODUCTOS.map(p => p.categoria).filter(Boolean))) {
+      if (![...select.options].some(o => o.value === cat)) select.add(new Option(cat, cat));
+    }
+    catalogoListo = true;
     renderizarProductos();
   }catch(e){
-    document.getElementById("grilla-productos").innerHTML =
-      '<div class="mensaje-vacio">Hubo un problema leyendo la planilla. Revisá que las columnas estén en el orden esperado.</div>';
+    console.error("OVA: error al procesar catálogo", e);
+    mostrarErrorCatalogo("Hubo un problema leyendo los productos. Reintentá o revisá los encabezados de la planilla.");
   }
 }
 
 function renderizarProductos(){
+  if (!catalogoListo) return;
   const grilla = document.getElementById("grilla-productos");
   const categoriaSeleccionada = document.getElementById("select-categoria").value;
   const busqueda = document.getElementById("buscador").value.trim().toLowerCase();
@@ -302,12 +353,11 @@ function renderizarProductos(){
       categoriaSeleccionada === "nuevos" ? p.nuevo :
       p.categoria === categoriaSeleccionada;
     const coincideBusqueda =
-      busqueda === "" ||
-      p.marca.toLowerCase().includes(busqueda) ||
-      p.linea.toLowerCase().includes(busqueda);
-    return coincideCategoria && coincideBusqueda;
+      OVA.matches(p, busqueda);
+    return coincideCategoria && coincideBusqueda && OVA.eligible(p);
   });
 
+  lista = OVA.order(lista);
   if (lista.length === 0){
     grilla.innerHTML = '<div class="mensaje-vacio">No encontramos perfumes para esta búsqueda.</div>';
     return;
@@ -320,14 +370,17 @@ function renderizarProductos(){
     tarjeta.innerHTML = `
       <div class="tarjeta-imagen">
         ${p.nuevo ? '<div class="etiqueta-nuevo">Nuevo ingreso</div>' : ''}
-        <img src="${p.imagenes[0] || ''}" alt="${p.marca} ${p.linea}" loading="lazy">
+        <img src="${OVA.escape(p.imagenes[0] || "perfume-placeholder.svg")}" alt="${OVA.escape(p.marca)} ${OVA.escape(p.linea)}" loading="lazy">
       </div>
       <div class="tarjeta-info">
-        <div class="tarjeta-marca">${p.marca}</div>
-        <div class="tarjeta-linea">${p.linea}</div>
-        <div class="tarjeta-categoria">${p.categoria}</div>
+        <div class="tarjeta-marca">${OVA.escape(p.marca)}</div>
+        <div class="tarjeta-linea">${OVA.escape(p.linea)}</div>
+        <div class="tarjeta-categoria">${OVA.escape(p.categoria)}</div>
       </div>
     `;
+    const foto = tarjeta.querySelector("img");
+    foto.addEventListener("error", () => { foto.src = "perfume-placeholder.svg"; }, {once:true});
+    OVA.decorate(tarjeta, p);
     tarjeta.addEventListener("click", () => abrirModal(p));
     grilla.appendChild(tarjeta);
   });
@@ -344,7 +397,8 @@ function abrirModal(p){
   document.getElementById("modal-precio-tarjeta").textContent = formatearPrecio(p.precioTarjeta);
   document.getElementById("modal-cuotas").textContent = p.cuotas ? p.cuotas : "";
 
-  galeriaActual = p.imagenes.length ? p.imagenes : [""];
+  OVA.modal(p);
+  galeriaActual = p.imagenes.length ? p.imagenes : ["perfume-placeholder.svg"];
   mostrarImagenGaleria(0);
 
   const miniaturas = document.getElementById("miniaturas-galeria");
@@ -373,7 +427,9 @@ function abrirModal(p){
 }
 
 function mostrarImagenGaleria(indice){
-  document.getElementById("modal-imagen-principal").src = galeriaActual[indice] || "";
+  const foto = document.getElementById("modal-imagen-principal");
+  foto.onerror = () => { foto.onerror = null; foto.src = "perfume-placeholder.svg"; };
+  foto.src = galeriaActual[indice] || "perfume-placeholder.svg";
   document.querySelectorAll(".miniaturas-galeria img").forEach((el, i) => {
     el.classList.toggle("activa", i === indice);
   });
@@ -398,4 +454,6 @@ document.getElementById("buscador").addEventListener("input", renderizarProducto
 document.getElementById("anio-actual").textContent = new Date().getFullYear();
 
 armarFooter();
+OVA.init();
 cargarProductos();
+mostrarEventoSiCorresponde();
