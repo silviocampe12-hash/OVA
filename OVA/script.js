@@ -278,7 +278,7 @@ function cargarProductos(){
   const url = new URL("https://docs.google.com/spreadsheets/d/" + ID_PLANILLA + "/gviz/tq");
   url.searchParams.set("gid", GID_HOJA);
   url.searchParams.set("headers", "1");
-  url.searchParams.set("range", "A:R");
+  url.searchParams.set("range", "A:S");
   url.searchParams.set("tqx", "out:json;responseHandler:" + callback);
   let terminado = false;
   const timer = setTimeout(() => fallar("La planilla tardó demasiado en responder. Revisá la conexión e intentá nuevamente."), 18000);
@@ -326,9 +326,10 @@ function procesarRespuestaSheets(data){
         atributos: OVA.attributes(val(14)),
         presentacion: normalizar(val(15)),
         publico: normalizar(val(16)),
-        concentracion: normalizar(val(17))
+        concentracion: normalizar(val(17)),
+        visible: !["no","false","0","oculto"].includes(String(val(18)).trim().toLowerCase())
       };
-    }).filter(p => p.marca !== "" && p.linea !== "");
+    }).filter(p => p.marca !== "" && p.linea !== "" && p.visible);
     const select = document.getElementById("select-categoria");
     for (const cat of new Set(PRODUCTOS.map(p => p.categoria).filter(Boolean))) {
       if (![...select.options].some(o => o.value === cat)) select.add(new Option(cat, cat));
